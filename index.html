@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>For You - 2026</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* --- GENERAL --- */
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', sans-serif;
+            background-color: black;
+            color: white;
+            height: 100dvh; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            user-select: none;
+            overflow: hidden; 
+        }
+
+        /* --- BACKGROUND --- */
+        #bg-video {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: -1;
+            filter: brightness(0.5);
+        }
+
+        /* --- COUNTDOWN SCREEN --- */
+        #countdown-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            background: rgba(0,0,0,0.9);
+            transition: opacity 1s ease;
+        }
+
+        .time-box {
+            font-size: 13vw;
+            font-weight: bold;
+            text-shadow: 0 0 20px #ff00de;
+            font-family: 'Courier New', monospace;
+            line-height: 1;
+            margin-bottom: 20px;
+        }
+
+        .label {
+            font-size: 1rem;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: #ccc;
+        }
+
+        #enterBtn {
+            padding: 12px 30px;
+            border: 1px solid rgba(255,255,255,0.4);
+            background: rgba(255, 0, 222, 0.15);
+            color: white;
+            border-radius: 30px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 0 10px rgba(255,0,222,0.3);
+            transition: 0.3s;
+        }
+        #enterBtn:hover { background: rgba(255, 0, 222, 0.4); box-shadow: 0 0 20px #ff00de; }
+
+        /* --- MAIN CONTENT (Scrollable) --- */
+        #content {
+            text-align: center;
+            opacity: 0;
+            transition: opacity 1s ease;
+            width: 100%;
+            height: 100%;
+            z-index: 5;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto; 
+            justify-content: flex-start;
+            padding-top: 40px;
+            padding-bottom: 80px; 
+            box-sizing: border-box;
+        }
+
+        h1 {
+            font-size: 10vw;
+            text-shadow: 0 0 15px #ff00de;
+            margin: 0 0 20px 0;
+            line-height: 1.2;
+            min-height: 2.4em;
+        }
+        
+        .cursor {
+            display: inline-block;
+            width: 3px;
+            background-color: #ff00de;
+            animation: blink 1s infinite;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        /* --- DUAL CLOCKS --- */
+        .clock-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 10px; 
+            width: 90%;
+        }
+
+        .clock-box {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 8px;
+            border-radius: 10px;
+            width: 45%;
+        }
+
+        .clock-time { font-family: 'Courier New', monospace; font-size: 1.1rem; font-weight: bold; color: #fff; }
+        .clock-label { font-size: 0.6rem; text-transform: uppercase; color: #ff00de; margin-top: 5px; font-weight: bold; }
+
+        /* --- 3D GLOBE VISUALIZER --- */
+        .globe-wrapper { margin: 20px 0; display: flex; flex-direction: column; align-items: center; }
+
+        .globe {
+            width: 200px; height: 200px; border-radius: 50%; background-color: #002b59; 
+            box-shadow: inset 10px 10px 30px rgba(0,0,0,0.6), inset -10px -10px 30px rgba(255,255,255,0.1), 0 0 20px rgba(0, 153, 255, 0.3);
+            position: relative; overflow: hidden; border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .world-map {
+            width: 400px; height: 100%;
+            background-image: url('https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/World_map_-_low_resolution.svg/1000px-World_map_-_low_resolution.svg.png');
+            background-size: cover; background-position: center; opacity: 0.4;
+            animation: spinGlobe 20s linear infinite; 
+        }
+
+        @keyframes spinGlobe { 0% { transform: translateX(0); } 100% { transform: translateX(-100px); } }
+
+        .flight-svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
+        .pin { width: 8px; height: 8px; background-color: #ff00de; border-radius: 50%; position: absolute; box-shadow: 0 0 10px #ff00de; z-index: 3; }
+        .cairo-pin { top: 90px; right: 40px; }
+        .pa-pin { top: 70px; left: 40px; }
+        .label-loc { position: absolute; font-size: 0.6rem; color: white; font-weight: bold; text-shadow: 0 0 5px black; z-index: 4; }
+        .cairo-label { top: 105px; right: 30px; }
+        .pa-label { top: 85px; left: 30px; }
+        .distance-text { font-size: 0.7rem; color: #ccc; margin-top: 10px; font-style: italic; max-width: 80%; }
+
+        /* --- INTERACTIVE MESSAGE BOX --- */
+        .message-box {
+            width: 85%; min-height: 60px; font-size: 1rem; line-height: 1.4; font-style: italic; color: #fff; text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+            margin-bottom: 10px; font-family: 'Georgia', serif; cursor: pointer; transition: opacity 0.5s ease;
+        }
+        .tap-hint { font-size: 0.6rem; color: #ff00de; margin-top: 5px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.8; }
+
+        /* --- LETTER BUTTON --- */
+        .letter-btn {
+            background: transparent; border: 1px solid #ff00de; color: #ff00de; padding: 8px 20px; border-radius: 20px;
+            font-size: 0.9rem; margin-bottom: 25px; cursor: pointer; transition: 0.3s;
+        }
+        .letter-btn:hover { background: #ff00de; color: white; }
+
+        /* --- PHOTO CARD --- */
+        .slideshow-frame {
+            width: 55%; max-width: 200px; aspect-ratio: 3/4.2; border: 4px solid white; border-radius: 12px; overflow: hidden;
+            box-shadow: 0 0 30px rgba(255, 0, 222, 0.5); background-color: #1a1a1a; position: relative; display: flex; flex-direction: column;
+            transform: rotate(-3deg); transition: transform 0.3s ease; flex-shrink: 0; margin-bottom: 30px;
+        }
+        .slideshow-frame:active { transform: scale(1.05) rotate(0deg); }
+        #slideshow-image { width: 100%; height: 78%; object-fit: cover; transition: opacity 0.8s ease-in-out; border-bottom: 1px solid #333; }
+        #caption-container { height: 22%; display: flex; justify-content: center; align-items: center; background: white; }
+        #slideshow-text { color: black; font-size: 0.8rem; font-family: 'Courier New', Courier, monospace; font-weight: bold; margin: 0; text-align: center; }
+
+        /* --- OPEN WHEN LETTERS --- */
+        .letters-section { width: 90%; display: flex; justify-content: space-around; margin-bottom: 30px; }
+        .envelope { display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform 0.2s; }
+        .envelope:active { transform: scale(0.9); }
+        .env-icon { font-size: 2.5rem; filter: drop-shadow(0 0 5px rgba(255,0,222,0.5)); }
+        .env-label { font-size: 0.7rem; margin-top: 5px; color: white; text-align: center; width: 70px;}
+
+        /* --- LETTER MODAL --- */
+        #letter-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); display: none; justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: white; color: black; width: 85%; max-width: 320px; padding: 25px; border-radius: 10px; text-align: center; position: relative; box-shadow: 0 0 20px #ff00de; border: 2px solid #ff00de; }
+        .modal-text { font-family: 'Georgia', serif; font-size: 1rem; line-height: 1.6; margin-bottom: 20px; white-space: pre-wrap; }
+        .close-btn { background: #ff00de; color: white; border: none; padding: 8px 20px; border-radius: 20px; cursor: pointer; }
+
+        /* --- BUCKET LIST --- */
+        .bucket-list { width: 85%; background: rgba(255, 255, 255, 0.1); border-radius: 15px; padding: 20px; backdrop-filter: blur(5px); border: 1px solid rgba(255, 0, 222, 0.3); text-align: left; box-sizing: border-box; margin-bottom: 20px; }
+        .bucket-list h3 { margin: 0 0 15px 0; font-size: 1rem; color: #ff00de; text-transform: uppercase; letter-spacing: 2px; text-align: center; }
+        .task { display: flex; align-items: center; margin-bottom: 15px; font-size: 0.95rem; cursor: pointer; }
+        .task input { appearance: none; width: 22px; height: 22px; border: 2px solid white; border-radius: 5px; margin-right: 15px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;}
+        .task input:checked { background-color: #ff00de; border-color: #ff00de; }
+        .task input:checked::after { content: '✓'; color: white; font-size: 14px; font-weight: bold; }
+        .task span { color: white; font-family: 'Courier New', monospace; line-height: 1.4; }
+        .task input:checked + span { text-decoration: line-through; opacity: 0.5; }
+
+        /* --- VIRTUAL HUG --- */
+        .hug-section { width: 100%; display: flex; justify-content: center; margin-bottom: 50px; }
+        #hugBtn { background: linear-gradient(45deg, #ff00de, #00eaff); border: none; padding: 15px 30px; border-radius: 50px; color: white; font-weight: bold; font-size: 1rem; cursor: pointer; box-shadow: 0 0 20px rgba(255, 0, 222, 0.6); display: flex; align-items: center; gap: 10px; transition: transform 0.2s; }
+        #hugBtn:active { transform: scale(0.9); }
+        #hug-overlay { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 100px; opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 100; }
+        .pulse-anim { animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.2); } 100% { transform: translate(-50%, -50%) scale(1); } }
+
+    </style>
+</head>
+<body>
+
+    <video id="bg-video" src="fire.mp4" loop muted playsinline></video>
+    <audio id="bg-music" src="love.mp3" loop></audio> 
+
+    <div id="hug-overlay">🤗</div>
+
+    <div id="letter-modal">
+        <div class="modal-content">
+            <p id="modal-msg" class="modal-text">...</p>
+            <button class="close-btn" onclick="closeLetter()">Close ❤️</button>
+        </div>
+    </div>
+
+    <div id="countdown-container">
+        <div class="label">Time until 2026</div>
+        <div class="time-box" id="timer">00:00:00</div>
+        <button id="enterBtn">Open Now (Testing)</button>
+    </div>
+
+    <div id="content">
+        <h1 id="typewriter"></h1>
+
+        <div class="clock-container">
+            <div class="clock-box">
+                <div class="clock-time" id="cairo-time">--:--</div>
+                <div class="clock-label">Me (Cairo) 🇪🇬</div>
+            </div>
+            <div class="clock-box">
+                <div class="clock-time" id="pa-time">--:--</div>
+                <div class="clock-label">You (PA) 🇺🇸</div>
+            </div>
+        </div>
+
+        <div class="globe-wrapper">
+            <div class="globe">
+                <div class="world-map"></div>
+                <div class="pin cairo-pin"></div>
+                <div class="pin pa-pin"></div>
+                <div class="label-loc cairo-label">Cairo</div>
+                <div class="label-loc pa-label">PA</div>
+                
+                <svg class="flight-svg" viewBox="0 0 200 200">
+                    <path id="flightRoute" d="M 160,90 Q 100,50 40,70" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2" stroke-dasharray="4" />
+                    <text font-size="20" fill="#fff" dy="5">
+                        ✈️
+                        <animateMotion dur="4s" repeatCount="indefinite" rotate="auto">
+                            <mpath href="#flightRoute" />
+                        </animateMotion>
+                    </text>
+                </svg>
+            </div>
+            <div class="distance-text">5,700 Miles... but worth every step. ✈️</div>
+        </div>
+        
+        <div class="message-box" id="message-box">
+            <span id="note-text">"Distance means so little when you mean so much... ❤️"</span>
+            <div class="tap-hint">(Tap for next note)</div>
+        </div>
+
+        <button class="letter-btn" onclick="openNewYearLetter()">📜 Read My New Year Letter</button>
+        
+        <div class="slideshow-frame">
+            <img id="slideshow-image" src="13 (1).jpeg" alt="Memory">
+            <div id="caption-container">
+                <p id="slideshow-text">Loading...</p>
+            </div>
+        </div>
+
+        <div class="letters-section">
+            <div class="envelope" onclick="openLetter('miss')">
+                <div class="env-icon">💌</div>
+                <div class="env-label">Open when you miss me</div>
+            </div>
+            <div class="envelope" onclick="openLetter('sad')">
+                <div class="env-icon">💌</div>
+                <div class="env-label">Open when you feel sad</div>
+            </div>
+            <div class="envelope" onclick="openLetter('love')">
+                <div class="env-icon">💌</div>
+                <div class="env-label">Open when you need love</div>
+            </div>
+        </div>
+
+        <div class="bucket-list">
+            <h3>Our LDR Plans 2026 ✈️</h3>
+            <label class="task"><input type="checkbox"> <span>Video calls every night 📞</span></label>
+            <label class="task"><input type="checkbox"> <span>Watch a series together 🎬</span></label>
+            <label class="task"><input type="checkbox"> <span>Fall asleep on call 😴</span></label>
+            <label class="task"><input type="checkbox"> <span>Send you a hoodie/package 📦</span></label>
+            <label class="task"><input type="checkbox"> <span style="color:#ff00de; font-weight:bold;">Meet you in real life ✈️❤️</span></label>
+        </div>
+
+        <div class="hug-section">
+            <button id="hugBtn">🤗 Send a Virtual Hug</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIG ---
+        const targetDate = new Date("Jan 1, 2026 00:00:00").getTime();
+        
+        const memoryData = [
+            { file: "13 (1).jpeg", text: " ❤️" },
+            { file: "13 (2).jpeg", text: "Miss your face" },
+            { file: "13 (3).jpeg", text: "Soon... ✈️" },
+            { file: "13 (4).jpeg", text: "My Safe Place" },
+            { file: "13 (5).jpeg", text: "love you ❤️" },
+            { file: "13 (6).jpeg", text: "you❤️" }
+        ];
+
+        const loveNotes = [
+            "Distance means so little when you mean so much... ❤️",
+            "I'm counting the days until I see you.",
+            "You are worth every mile.",
+            "One day, no more goodbyes.",
+            "I love you, wherever you are."
+        ];
+
+        // --- ELEMENTS ---
+        const timerElement = document.getElementById("timer");
+        const countdownContainer = document.getElementById("countdown-container");
+        const contentContainer = document.getElementById("content");
+        const video = document.getElementById("bg-video");
+        const music = document.getElementById("bg-music");
+        const slideImage = document.getElementById("slideshow-image");
+        const slideText = document.getElementById("slideshow-text");
+        const messageBox = document.getElementById("message-box");
+        const noteText = document.getElementById("note-text");
+        const typewriterElement = document.getElementById("typewriter");
+        const hugBtn = document.getElementById("hugBtn");
+        const hugOverlay = document.getElementById("hug-overlay");
+        const letterModal = document.getElementById("letter-modal");
+        const modalMsg = document.getElementById("modal-msg");
+        const cairoTimeEl = document.getElementById("cairo-time");
+        const paTimeEl = document.getElementById("pa-time");
+
+        // --- COUNTDOWN ---
+        const countdownInterval = setInterval(() => {
+            const now = new Date().getTime();
+            const distance = targetDate - now;
+            if (distance < 0) {
+                clearInterval(countdownInterval);
+                timerElement.innerText = "00:00:00";
+                unlockWebsite();
+            } else {
+                const totalHours = Math.floor(distance / (1000 * 60 * 60));
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                const h = totalHours < 10 ? "0" + totalHours : totalHours;
+                const m = minutes < 10 ? "0" + minutes : minutes;
+                const s = seconds < 10 ? "0" + seconds : seconds;
+                timerElement.innerText = `${h}:${m}:${s}`;
+            }
+        }, 1000);
+
+        // --- CLOCKS ---
+        function updateClocks() {
+            const now = new Date();
+            cairoTimeEl.innerText = now.toLocaleTimeString('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
+            paTimeEl.innerText = now.toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit' });
+        }
+        setInterval(updateClocks, 1000); updateClocks();
+
+        // --- LETTERS ---
+        function openLetter(type) {
+            let msg = "";
+            if (type === 'miss') msg = "Look at the moon 🌙. It's the same one I'm looking at. I'm right there with you in spirit.";
+            else if (type === 'sad') msg = "Close your eyes and take a deep breath. Imagine I'm holding your hand. You are strong and I love you. ❤️";
+            else if (type === 'love') msg = "There is nobody else in this world for me. You are my 2026 and my Forever. 💍";
+            modalMsg.innerText = msg;
+            letterModal.style.display = "flex";
+        }
+
+        // --- NEW YEAR LETTER ---
+        function openNewYearLetter() {
+            const letter = "My Dearest,\n\nAs the clock strikes midnight and we enter 2026, I find myself missing you more than ever, but also loving you more than I thought possible.\n\nDistance is just a test to see how far love can travel, and ours has traveled 5,700 miles without fading a single bit.\n\nI promise that this year, we will get closer to closing that gap. Happy New Year, my love.\n\nForever Yours, \nMe ❤️";
+            modalMsg.innerText = letter;
+            letterModal.style.display = "flex";
+        }
+        function closeLetter() { letterModal.style.display = "none"; }
+
+        // --- UNLOCK WITH REALISTIC FIREWORKS ---
+        function unlockWebsite() {
+            countdownContainer.style.opacity = "0";
+            video.muted = false; video.volume = 1.0; video.currentTime = 0; video.play();
+            music.volume = 0.6; music.play().catch(e => console.log("Audio waiting..."));
+            
+            // LAUNCH PRO FIREWORKS
+            launchRealisticFireworks();
+
+            setTimeout(() => {
+                countdownContainer.style.display = "none";
+                contentContainer.style.display = "flex"; 
+                setTimeout(() => {
+                    contentContainer.style.opacity = "1";
+                    startTypewriter();
+                    startSlideshow();
+                }, 100);
+            }, 1000);
+        }
+
+        // --- PRO FIREWORKS ENGINE ---
+        function launchRealisticFireworks() {
+            var duration = 5 * 1000;
+            var animationEnd = Date.now() + duration;
+            var skew = 1;
+
+            function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+            (function frame() {
+                var timeLeft = animationEnd - Date.now();
+                var ticks = Math.max(200, 500 * (timeLeft / duration));
+                skew = Math.max(0.8, skew - 0.001);
+
+                if (timeLeft <= 0) return;
+
+                // Shell 1: Left Side
+                confetti({
+                    particleCount: 1,
+                    startVelocity: 0,
+                    ticks: ticks,
+                    origin: { x: Math.random(), y: (Math.random() * skew) - 0.2 },
+                    colors: ['#ff00de', '#ffffff', '#FFD700'],
+                    shapes: ['circle'],
+                    gravity: randomInRange(0.4, 0.6),
+                    scalar: randomInRange(0.4, 1),
+                    drift: randomInRange(-0.4, 0.4)
+                });
+
+                // Bursts
+                if (Math.random() < 0.3) {
+                     confetti({
+                        particleCount: randomInRange(30, 60),
+                        spread: randomInRange(60, 100),
+                        origin: { y: 0.6, x: randomInRange(0.1, 0.9) },
+                        colors: ['#FF0000', '#00FF00', '#0000FF', '#FFD700', '#ff00de'],
+                        scalar: 0.8
+                    });
+                }
+
+                requestAnimationFrame(frame);
+            }());
+        }
+
+        // --- TYPEWRITER (UPDATED TEXT) ---
+        function startTypewriter() {
+            const text = "Happy New Year\n2026 Babe!"; // Updated Text
+            let i = 0;
+            typewriterElement.innerHTML = '<span class="cursor">|</span>'; 
+            function type() {
+                if (i < text.length) {
+                    let char = text.charAt(i) === "\n" ? "<br>" : text.charAt(i);
+                    typewriterElement.innerHTML = text.substring(0, i + 1).replace(/\n/g, "<br>") + '<span class="cursor">|</span>';
+                    if(text.substring(0, i+1).includes("2026")) typewriterElement.innerHTML = typewriterElement.innerHTML.replace("2026", "<span style='color:#ff00de'>2026</span>");
+                    i++;
+                    setTimeout(type, 150);
+                }
+            }
+            type();
+        }
+
+        // --- NOTES & SLIDESHOW ---
+        let noteIndex = 0;
+        messageBox.addEventListener('click', () => {
+            messageBox.style.opacity = 0;
+            setTimeout(() => { noteIndex = (noteIndex + 1) % loveNotes.length; noteText.innerText = loveNotes[noteIndex]; messageBox.style.opacity = 1; }, 500);
+        });
+
+        let slideIndex = 0;
+        function startSlideshow() {
+            slideImage.src = memoryData[0].file;
+            slideText.innerText = memoryData[0].text;
+            setInterval(() => {
+                slideImage.style.opacity = 0; slideText.style.opacity = 0;
+                setTimeout(() => {
+                    slideIndex = (slideIndex + 1) % memoryData.length;
+                    slideImage.src = memoryData[slideIndex].file;
+                    slideText.innerText = memoryData[slideIndex].text;
+                    slideImage.style.opacity = 1; slideText.style.opacity = 1;
+                }, 800);
+            }, 3000);
+        }
+
+        // --- HUG & HEART ---
+        hugBtn.addEventListener('click', () => {
+            if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+            hugOverlay.style.opacity = "1"; hugOverlay.classList.add("pulse-anim");
+            setTimeout(() => { hugOverlay.style.opacity = "0"; hugOverlay.classList.remove("pulse-anim"); }, 2000);
+            confetti({ particleCount: 30, spread: 70, origin: { y: 0.8 } });
+        });
+
+        document.addEventListener('touchmove', function(e) { createHeart(e.touches[0].clientX, e.touches[0].clientY); });
+        document.addEventListener('mousemove', function(e) { createHeart(e.clientX, e.clientY); });
+        function createHeart(x, y) {
+            const heart = document.createElement('div');
+            heart.innerHTML = '❤️';
+            heart.style.position = 'fixed'; heart.style.left = x + 'px'; heart.style.top = y + 'px';
+            heart.style.fontSize = Math.random() * 20 + 10 + 'px'; heart.style.pointerEvents = 'none';
+            heart.style.transform = 'translate(-50%, -50%)'; heart.style.transition = 'opacity 1s ease-out, transform 1s ease-out';
+            heart.style.zIndex = '1000'; document.body.appendChild(heart);
+            setTimeout(() => { heart.style.top = (y - 100) + 'px'; heart.style.opacity = '0'; }, 10);
+            setTimeout(() => heart.remove(), 1000);
+        }
+
+        document.getElementById("enterBtn").addEventListener("click", () => { clearInterval(countdownInterval); unlockWebsite(); });
+        window.addEventListener('load', () => video.play().catch(e => {}));
+    </script>
+</body>
+</html>
